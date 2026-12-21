@@ -36,14 +36,14 @@ def create_pending_challenge(creator: User, creator_color: str, chat_id: int, ch
     return challenge_id
 
 
-def create_chess_challenge(message: Message, creator: User, target: User | None = None) -> str:
+def create_group_challenge(message: Message, creator: User, game_type: str, target: User | None = None) -> str:
     challenge_id = token_hex(3)
     PENDING_CHALLENGES[challenge_id] = {
         "creator_id": creator.id,
         "creator_tg_id": creator.user_id,
         "creator_name": user_mention(creator),
         "creator_color": None,
-        "game_type": "chess",
+        "game_type": game_type,
         "target_tg_id": target.user_id if target else None,
         "target_name": user_mention(target) if target else None,
         "chat_id": message.chat.id,
@@ -75,7 +75,7 @@ async def start_handler(message: Message):
         message,
         "Univers Chess.\n\n"
         "Shaxmat uchun guruhda /chess yozing.\n"
-        "Shashka uchun inline mode orqali bot username'ini yozing va rangni tanlang.\n"
+        "Shashka uchun guruhda /checkers yozing.\n"
         "O'yin mini ilovada ochiladi."
     )
 
@@ -101,11 +101,41 @@ async def create_challenge(message: Message):
             return
         target = await get_or_create_user(message.reply_to_message.from_user)
 
-    challenge_id = create_chess_challenge(message, creator, target)
+    challenge_id = create_group_challenge(message, creator, "chess", target)
     target_text = f"\nRaqib: {user_mention(target)}" if target else ""
     await answer_message(
         message,
         f"{user_mention(creator)} shaxmat o'yiniga chaqiryapti.{target_text}\nRangingizni tanlang:",
+        reply_markup=challenge_color_keyboard(challenge_id),
+    )
+
+
+@router.message(Command("checkers"))
+async def create_checkers_challenge(message: Message):
+    if message.chat.type == "private":
+        await answer_message(message, "Shashka guruhda boshlanadi. Guruhda /checkers yozing.")
+        return
+
+    creator = await get_or_create_user(message.from_user)
+    if await active_games_count(creator) >= 2:
+        await answer_message(message, "Sizda active o'yinlar soni 2 taga yetgan.")
+        return
+
+    target = None
+    if message.reply_to_message and message.reply_to_message.from_user:
+        if message.reply_to_message.from_user.is_bot:
+            await answer_message(message, "Bot bilan o'yin yaratib bo'lmaydi.")
+            return
+        if message.reply_to_message.from_user.id == message.from_user.id:
+            await answer_message(message, "O'zingizga qarshi o'ynay olmaysiz.")
+            return
+        target = await get_or_create_user(message.reply_to_message.from_user)
+
+    challenge_id = create_group_challenge(message, creator, "checkers", target)
+    target_text = f"\nRaqib: {user_mention(target)}" if target else ""
+    await answer_message(
+        message,
+        f"{user_mention(creator)} shashka o'yiniga chaqiryapti.{target_text}\nRangingizni tanlang:",
         reply_markup=challenge_color_keyboard(challenge_id),
     )
 
@@ -197,9 +227,10 @@ async def choose_chess_color(callback: CallbackQuery):
 
     challenge["creator_color"] = creator_color
     color_name = "oq" if creator_color == "white" else "qora"
+    title = "Shashka" if challenge.get("game_type") == "checkers" else "Shaxmat"
     await edit_challenge_message(
         callback,
-        f"Shaxmat tanlandi.\nYaratuvchi: {color_name}\nVaqt limitini tanlang:",
+        f"{title} tanlandi.\nYaratuvchi: {color_name}\nVaqt limitini tanlang:",
         reply_markup=challenge_time_keyboard(challenge_id),
     )
     await answer_callback(callback)
