@@ -29,6 +29,8 @@ async def load_game(game_type: str, game_id: int):
 
 
 async def finish_game(game_type: str, game, winner_color: str | None, reason: str):
+    if game.status != "active":
+        return
     now = utc_now()
     game.result_reason = reason
     game.finished_at = now

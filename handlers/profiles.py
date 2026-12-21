@@ -6,6 +6,7 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from models.user import Profile
 from services.profile_stats import sync_total_profile_stats
 from services.telegram_safe import answer_message
+from services.table_message import miniapp_link
 from services.users import get_or_create_user, user_mention
 
 router = Router()
@@ -18,9 +19,13 @@ def percent(part: int, total: int) -> str:
     return f"{part * 100 / total:.1f}%"
 
 
-def profile_keyboard():
+def profile_keyboard(private: bool = False):
     keyboard = InlineKeyboardBuilder()
     keyboard.button(text="🎭 Mafia o'yini", url=MAFIA_BOT_URL)
+    shop_url = miniapp_link("shop") if private else None
+    if shop_url:
+        keyboard.button(text="Do'kon", url=shop_url)
+    keyboard.adjust(1)
     return keyboard.as_markup()
 
 
@@ -41,6 +46,6 @@ async def profile_handler(message: Message):
         f"""<tg-emoji emoji-id="5460936902662168397">💜</tg-emoji> Mag'lubiyatlar: {game_stats["losses"]}\n\n"""
         f"""<tg-emoji emoji-id="5251332925135283922">⭐️</tg-emoji> Reyting: {game_stats["rating"]}\n"""
         f"""<tg-emoji emoji-id="5210768496622840660">🎮</tg-emoji> O'yinlar: {game_stats["games_count"]}""",
-        reply_markup=profile_keyboard(),
+        reply_markup=profile_keyboard(message.chat.type == "private"),
         parse_mode="HTML",
     )

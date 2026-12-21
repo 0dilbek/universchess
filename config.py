@@ -7,6 +7,20 @@ class Config:
     DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite://app.db')
     
     BOT_TOKEN = os.getenv('BOT_TOKEN', '')
+    # BotFatherdagi Web App manzili, masalan https://domen.uz/play
+    WEBAPP_URL = os.getenv('WEBAPP_URL', '').rstrip('/')
+    # t.me/username/shortname?startapp=... guruh va inline xabarda mini ilovani ochadi
+    BOT_USERNAME = os.getenv('BOT_USERNAME', '').lstrip('@')
+    WEBAPP_SHORT_NAME = os.getenv('WEBAPP_SHORT_NAME', '')
+
+    @staticmethod
+    def admin_ids() -> set[int]:
+        ids = set()
+        for part in os.getenv('CHESS_ADMIN_IDS', '').split(','):
+            part = part.strip()
+            if part.isdigit():
+                ids.add(int(part))
+        return ids
 
 class ShaxmatEmojies:
     WHITE_PIYODA = 5276021646988171521

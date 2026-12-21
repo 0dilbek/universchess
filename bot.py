@@ -8,6 +8,7 @@ from config import Config
 from handlers.board_games import router as board_games_router
 from models import init_db
 from services.game_watchdog import run_time_watchdog
+from services.table_watch import run_table_watch
 
 basicConfig(level=INFO)
 
@@ -35,12 +36,15 @@ async def main():
     dp = Dispatcher()
     dp.include_router(board_games_router)
     watchdog_task = create_task(run_time_watchdog(bot))
+    table_task = create_task(run_table_watch(bot))
     try:
         await dp.start_polling(bot)
     finally:
         watchdog_task.cancel()
+        table_task.cancel()
         with suppress(CancelledError):
             await watchdog_task
+            await table_task
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from keyboards.board import game_markup, game_text
 from models.board_game import CheckersGame, ChessGame
 from services.game_runtime import locked_game
 from services.game_state import finish_game, load_game, other_color, result_button_text
+from services.table_message import publish_table
 from services.telegram_safe import edit_bot_message_text
 from services.time_control import current_time_left, timed_out_color, utc_now
 
@@ -48,7 +49,6 @@ async def check_game(bot: Bot, game_type: str, game_id: int) -> None:
 
         now = utc_now()
         timeout_color = timed_out_color(game, now)
-        result_text = None
 
         if timeout_color:
             if timeout_color == "white":
@@ -57,22 +57,23 @@ async def check_game(bot: Bot, game_type: str, game_id: int) -> None:
                 game.black_time_left = 0
             await finish_game(game_type, game, other_color(timeout_color), "timeout")
             game = await load_game(game_type, game.id)
-            result_text = result_button_text(game)
-        else:
-            if game.turn == "white":
-                game.white_time_left = current_time_left(game, "white", now)
+            if game.white_joined or game.black_joined:
+                await publish_table(bot, game_type, game)
             else:
-                game.black_time_left = current_time_left(game, "black", now)
-            game.last_move_at = now
-            await game.save(update_fields=["white_time_left", "black_time_left", "last_move_at", "updated_at"])
+                result_text = result_button_text(game)
+                text = f"{game_text(game_type, game)}\n\n{result_text}"
+                edit_kwargs = {"text": text, "reply_markup": game_markup(game_type, game, result_text)}
+                if game.inline_message_id:
+                    edit_kwargs["inline_message_id"] = game.inline_message_id
+                else:
+                    edit_kwargs["chat_id"] = game.chat_id
+                    edit_kwargs["message_id"] = game.message_id
+                await edit_bot_message_text(bot, **edit_kwargs)
+            return
 
-        text = game_text(game_type, game)
-        if result_text:
-            text = f"{text}\n\n{result_text}"
-        edit_kwargs = {"text": text, "reply_markup": game_markup(game_type, game, result_text)}
-        if game.inline_message_id:
-            edit_kwargs["inline_message_id"] = game.inline_message_id
+        if game.turn == "white":
+            game.white_time_left = current_time_left(game, "white", now)
         else:
-            edit_kwargs["chat_id"] = game.chat_id
-            edit_kwargs["message_id"] = game.message_id
-        await edit_bot_message_text(bot, **edit_kwargs)
+            game.black_time_left = current_time_left(game, "black", now)
+        game.last_move_at = now
+        await game.save(update_fields=["white_time_left", "black_time_left", "last_move_at", "updated_at"])

@@ -10,7 +10,7 @@ def count_games(games: list, user: User) -> dict[str, int]:
     draws = 0
 
     for game in games:
-        if game.status == "active" or game.status == "cancelled":
+        if game.status in {"active", "lobby", "cancelled"}:
             continue
         if game.winner_id:
             if game.winner_id == user.id:
