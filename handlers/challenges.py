@@ -6,14 +6,15 @@ from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineQuery, InlineQueryResultArticle, InputTextMessageContent, Message
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
+from keyboards.board import checkers_keyboard, chess_keyboard, game_text
 from keyboards.challenge import accept_keyboard, challenge_color_keyboard, challenge_time_keyboard, challenge_type_keyboard
-from services.table_message import publish_table, table_caption, table_keyboard
+from services.table_message import miniapp_link, publish_table, table_caption, table_keyboard
 from models.board_game import CheckersGame, ChessGame
 from models.user import User
-from config import ShaxmatEmojies
+from config import Config, ShaxmatEmojies
 from services import checkers
 from services.telegram_safe import answer_callback, answer_message, edit_bot_message_text, edit_message_text
-from services.time_control import increment_for, initial_seconds
+from services.time_control import increment_for, initial_seconds, utc_now
 from services.users import active_games_count, get_or_create_user, user_mention
 
 router = Router()
@@ -302,6 +303,34 @@ async def accept_challenge(callback: CallbackQuery):
     white_player = creator if creator_color == "white" else opponent
     black_player = opponent if creator_color == "white" else creator
     minutes = challenge["time_control"]
+    if not (Config.BOT_USERNAME and Config.WEBAPP_SHORT_NAME and miniapp_link("shop")):
+        now = utc_now()
+        legacy = {
+            "white_player": white_player,
+            "black_player": black_player,
+            "chat_id": challenge["chat_id"],
+            "chat_type": challenge["chat_type"],
+            "message_id": None if callback.inline_message_id else callback.message.message_id,
+            "inline_message_id": callback.inline_message_id or challenge.get("inline_message_id"),
+            "time_control": minutes,
+            "white_time_left": initial_seconds(minutes),
+            "black_time_left": initial_seconds(minutes),
+            "increment_seconds": increment_for(minutes),
+            "last_move_at": now,
+            "started_at": now,
+        }
+        if challenge["game_type"] == "chess":
+            game = await ChessGame.create(fen=chess.STARTING_FEN, **legacy)
+            markup = chess_keyboard(game)
+            text = game_text("chess", game)
+        else:
+            game = await CheckersGame.create(board_state=checkers.initial_board(), **legacy)
+            markup = checkers_keyboard(game)
+            text = game_text("checkers", game)
+        PENDING_CHALLENGES.pop(challenge_id, None)
+        await edit_challenge_message(callback, text, reply_markup=markup)
+        await answer_callback(callback, "O'yin boshlandi!")
+        return
     common = {
         "white_player": white_player,
         "black_player": black_player,
