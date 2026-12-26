@@ -22,7 +22,7 @@ def challenge_type_keyboard(challenge_id: str):
 def challenge_time_keyboard(challenge_id: str):
     keyboard = InlineKeyboardBuilder()
     for minutes in TIME_OPTIONS:
-        keyboard.button(text=f"⏱ {minutes} daqiqa", callback_data=f"bg:time:{challenge_id}:{minutes}")
+        keyboard.button(text=f"⏱ {minutes}", callback_data=f"bg:time:{challenge_id}:{minutes}")
     keyboard.adjust(3)
     return keyboard.as_markup()
 

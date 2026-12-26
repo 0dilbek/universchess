@@ -274,16 +274,13 @@ async def choose_time(callback: CallbackQuery):
         challenge["inline_message_id"] = callback.inline_message_id
     minutes = int(minutes_text)
     challenge["time_control"] = minutes
-    game_name = "shaxmat" if challenge["game_type"] == "chess" else "shashka"
-    color_name = "oq" if challenge["creator_color"] == "white" else "qora"
-    target_text = f"Raqib: {challenge['target_name']}\n" if challenge.get("target_name") else ""
+    game_mark = "♟" if challenge["game_type"] == "chess" else "⚫"
+    color_mark = "⚪" if challenge["creator_color"] == "white" else "⚫"
+    target_line = f"\nvs {challenge['target_name']}" if challenge.get("target_name") else ""
     await edit_challenge_message(
         callback,
-        f"{challenge['creator_name']} {game_name} o'yiniga chaqiryapti.\n"
-        f"Yaratuvchi: {color_name}\n"
-        f"{target_text}"
-        f"Vaqt: {minutes}+{increment_for(minutes)}\n\n"
-        "Kim o'ynaydi?",
+        f"{game_mark} {challenge['creator_name']} {color_mark}{target_line}\n"
+        f"⏱ {minutes}+{increment_for(minutes)}",
         reply_markup=accept_keyboard(challenge_id),
     )
     await answer_callback(callback)
