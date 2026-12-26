@@ -2,6 +2,8 @@ from datetime import datetime, timezone
 
 
 INCREMENTS = {
+    1: 1,
+    5: 3,
     10: 5,
     15: 10,
     30: 20,
